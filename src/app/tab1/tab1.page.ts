@@ -137,8 +137,12 @@ private readonly tipsApi = inject(AthleteTipsService);
     this.isNotifOpen = true;
   }
 
+  get hasCoachAccess() { return this.auth.hasCoachAccess(); }
+
+  openGym() { void this.router.navigate(['/tabs/gym']); }
+
   openProfile() {
-    this.router.navigate(['/tabs/tab3']);
+    this.router.navigate([this.hasCoachAccess ? '/tabs/tab3' : '/account']);
   }
 
   async openNotification(notification: AppNotificationDTO) {
@@ -160,9 +164,23 @@ private readonly tipsApi = inject(AthleteTipsService);
       default: return 'primary';
     }
   }
+  private homeRequest = 0;
+
+  async refreshHome(event: CustomEvent) {
+    try { await this.ionViewWillEnter(); }
+    finally { await (event.target as HTMLIonRefresherElement).complete(); }
+  }
+
   async ionViewWillEnter() {
-    // 1) carga rápida desde storage
-    await this.loadHealthToday();
+    const request = ++this.homeRequest;
+    this.streak = { current: 0, best: 0, today: { assigned: 0, completed: 0, is_complete: false } };
+    this.today = null;
+    this.errorMsg = null;
+    this.items = [];
+    this.todayItems = [];
+    this.upcoming = [];
+    this.tipsPreview = [];
+    this.clearTipsPreviewImageUrls();
     await this.auth.hydrateFromStorage();
     this.clientName = this.auth.getClientDisplayName();
     this.clientAvatarUrl = this.auth.getClientAvatarUrl();
@@ -178,13 +196,14 @@ private readonly tipsApi = inject(AthleteTipsService);
       // aquí puedes decidir: ignorar o forzar logout/redirect
     }
 
-    await Promise.all([this.load(), this.loadStreak(), this.loadTipsPreview()]);
+    if (request !== this.homeRequest) return;
+    await Promise.all([this.load(), this.loadTipsPreview(), this.hasCoachAccess ? this.loadHealthToday() : undefined]);
   }
 
-  private async loadStreak() {
+  private async loadStreak(request: number) {
     try {
       const res = await this.trainingApi.streak();
-      if (res?.ok && res.data) {
+      if (request === this.homeRequest && res?.ok && res.data) {
         this.streak = {
           current: res.data.current ?? 0,
           best: res.data.best ?? 0,
@@ -388,41 +407,38 @@ async startWorkout(item: TrainingFeedItemDTO) {
   }
 }
 
-  async load(event?: any) {
-  this.loading = true;
-  this.errorMsg = null;
-
-  try {
-    const res = await this.trainingApi.index(undefined, { suppressMembershipRedirect: true });
-    this.items = res.data ?? [];
-    await this.loadStreak();
-
-    this.computeTodayUpcoming();
-
-    console.log('selectedDate:', this.selectedDate);
-    console.log('first dates:', this.items.slice(0,5).map(i => i.scheduled_for));
-    console.log('today found:', this.today);
-
-  } catch (e: any) {
-    this.errorMsg = e?.status === 403 && e?.code === 'membership_expired'
-      ? 'Tu membresía está vencida. Renueva para ver tus entrenamientos.'
-      : e?.message ?? 'Error cargando entrenamientos';
-  } finally {
-    this.loading = false;
-    if (event?.target) event.target.complete();
+  async load() {
+    const request = this.homeRequest;
+    this.loading = this.hasCoachAccess;
+    if (!this.hasCoachAccess) return;
+    try {
+      const res = await this.trainingApi.index(undefined, { suppressMembershipRedirect: true });
+      if (request !== this.homeRequest || !this.hasCoachAccess) return;
+      this.items = res.data ?? [];
+      this.computeTodayUpcoming();
+      await this.loadStreak(request);
+    } catch (e: any) {
+      if (request !== this.homeRequest) return;
+      if (e?.code === 'membership_expired') this.auth.coachServiceAllowed.set(false);
+      else this.errorMsg = e?.message ?? 'Error cargando entrenamientos';
+    } finally {
+      if (request === this.homeRequest) this.loading = false;
+    }
   }
-}
 
 async loadTipsPreview() {
+  const request = this.homeRequest;
   this.tipsLoading = true;
   this.tipsErrorMsg = null;
 
   try {
     const res = await this.tipsApi.index({ per_page: 3 });
+    if (request !== this.homeRequest) return;
     this.clearTipsPreviewImageUrls();
     this.tipsPreview = res.data ?? [];
     await this.loadTipsPreviewImages();
   } catch (e: any) {
+    if (request !== this.homeRequest) return;
     this.clearTipsPreviewImageUrls();
     this.tipsPreview = [];
     this.tipsErrorMsg = e?.message ?? 'No se pudieron cargar los tips';
@@ -484,6 +500,7 @@ private async loadTipsPreviewImages() {
 
     try {
       const blob = await this.tipsApi.imageBlob(tip.id);
+      if (!this.tipsPreview.includes(tip)) return;
       this.tipsPreviewImageUrls[tip.id] = this.tipsApi.objectUrlFor(blob);
     } catch (err) {
       console.warn('No se pudo cargar imagen de tip en home', tip.id, err);

@@ -1,6 +1,7 @@
 <ion-header><ion-toolbar><ion-title>Mi cuenta</ion-title></ion-toolbar></ion-header>
 <ion-content class="account-content"><main class="account-container">
   <a class="text-link" routerLink="/tabs/gym">‹ Volver a GYM</a>
+  <a class="text-link" *ngIf="auth.client()?.id" routerLink="/subscription-history">Mi membresía con el coach</a>
   <p class="error" role="alert" *ngIf="error">{{ error }}</p>
   <section class="account-card">
     <h1>Mi perfil de atleta</h1><p>{{ auth.user()?.email }}</p>

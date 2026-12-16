@@ -1,3 +1,5 @@
+import { AuthService } from '../services/auth.service';
+import { TrainingApiService } from '../services/training-api.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -19,11 +21,23 @@ describe('Tab1Page', () => {
     fixture.detectChanges();
   });
 
+  it('shows GYM without requesting private workouts for a personal account', async () => {
+    const api = TestBed.inject(TrainingApiService);
+    spyOn(api, 'index');
+    expect(TestBed.inject(AuthService).hasCoachAccess()).toBeFalse();
+    await component.load();
+    expect(api.index).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Abrir GYM');
+    expect(fixture.nativeElement.querySelector('.calendar-strip')).toBeNull();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
   it('switches the home card and greeting colors back and forth', () => {
+    spyOnProperty(component, 'hasCoachAccess').and.returnValue(true);
+    fixture.detectChanges();
     const appearance = TestBed.inject(AppearanceService);
     const previous = appearance.preference();
     appearance.setRoute('/tabs/tab1');

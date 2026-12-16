@@ -83,14 +83,12 @@ export class TipsPage implements OnDestroy {
     });
   }
 
-  async ionViewWillEnter(): Promise<void> {
-    if (this.categories.length === 0) {
-      await this.loadCategories();
-    }
+  private tipsRequest = 0;
 
-    if (this.tips.length === 0) {
-      await this.loadTips({ reset: true });
-    }
+  async ionViewWillEnter(): Promise<void> {
+    this.clearImageUrls();
+    this.tips = [];
+    await Promise.all([this.loadCategories(), this.loadTips({ reset: true })]);
   }
 
   ngOnDestroy(): void {
@@ -175,6 +173,7 @@ export class TipsPage implements OnDestroy {
   }
 
   private async loadTips(options: { reset?: boolean; page?: number; silent?: boolean } = {}): Promise<void> {
+    const request = ++this.tipsRequest;
     const page = options.reset ? 1 : options.page ?? this.currentPage;
 
     if (options.reset) {
@@ -194,20 +193,21 @@ export class TipsPage implements OnDestroy {
         per_page: 20,
       });
 
+      if (request !== this.tipsRequest) return;
       this.currentPage = result.meta.current_page;
       this.lastPage = result.meta.last_page;
       this.total = result.meta.total;
       this.tips = options.reset ? result.data : [...this.tips, ...result.data];
       await this.loadImagesFor(result.data);
     } catch (err: any) {
+      if (request !== this.tipsRequest) return;
       const message = err?.message ?? 'No se pudieron cargar los tips.';
       this.errorMessage = message;
       if (!options.silent) {
         await this.toast(message);
       }
     } finally {
-      this.loading = false;
-      this.loadingMore = false;
+      if (request === this.tipsRequest) this.loading = this.loadingMore = false;
     }
   }
 
@@ -219,6 +219,7 @@ export class TipsPage implements OnDestroy {
 
       try {
         const blob = await this.tipsApi.imageBlob(tip.id);
+        if (!this.tips.includes(tip)) return;
         this.imageUrls[tip.id] = this.tipsApi.objectUrlFor(blob);
       } catch (err) {
         console.warn('No se pudo cargar imagen de tip', tip.id, err);

@@ -13,13 +13,13 @@
         </button>
         <div class="greeting-text">
           <p class="greeting-label">BUEN DÍA!</p>
-          <h1 class="user-name">Hola, {{ clientName || 'Alex' }}</h1>
+          <h1 class="user-name">{{ clientName ? 'Hola, ' + clientName : 'Hola' }}</h1>
           
         </div>
       </div>
       <div class="header-actions">
         <app-appearance-toggle />
-        <button type="button" class="streak-chip" title="Calendario de actividad" aria-label="Abrir calendario de actividad" (click)="openActivityCalendar()">
+        <button type="button" *ngIf="hasCoachAccess" class="streak-chip" title="Calendario de actividad" aria-label="Abrir calendario de actividad" (click)="openActivityCalendar()">
           <ion-icon name="calendar-outline"></ion-icon>
           <span>{{ streak.current }}</span>
         </button>
@@ -85,6 +85,12 @@
         <span class="notification-badge"></span>
       </div> -->
 
+    <div class="empty-workouts" *ngIf="!hasCoachAccess">
+      <h2 class="empty-workouts__title">Entrena a tu ritmo</h2>
+      <p class="empty-workouts__subtitle">Crea una rutina, registra tus series y consulta tu progreso.</p>
+      <ion-button (click)="openGym()">Abrir GYM</ion-button>
+    </div>
+    <ng-container *ngIf="hasCoachAccess">
     <!-- Calendar Days -->
     <div class="calendar-strip">
       <div 
@@ -140,7 +146,8 @@
   </div>
 </div>
 
-<div class="empty-workouts" *ngIf="todayItems.length === 0 && !loading">
+<p role="alert" *ngIf="errorMsg">{{ errorMsg }}</p>
+<div class="empty-workouts" *ngIf="todayItems.length === 0 && !loading && !errorMsg">
   <svg class="empty-workouts__art" viewBox="0 0 120 100" width="130" height="100" aria-hidden="true">
     <ellipse cx="60" cy="92" rx="26" ry="4" fill="#000" fill-opacity=".08"/>
     <g class="empty-workouts__calendar">
@@ -158,6 +165,7 @@
   <p class="empty-workouts__subtitle">Tu calendario está vacío por hoy</p>
 </div>
 
+    </ng-container>
     <!-- Tips -->
     <div class="section-header">
       <h3 class="section-title">Tips</h3>
@@ -201,6 +209,7 @@
       </article>
     </div>
 
+    <ng-container *ngIf="hasCoachAccess">
     <!-- Athlete Performance -->
     <div class="section-header">
       <h3 class="section-title">Tu rendimiento</h3>
@@ -311,13 +320,14 @@
 </ng-template>
 
 
+    </ng-container>
     <!-- Loading Spinner -->
     <div class="loading-container" *ngIf="loading">
       <ion-spinner name="crescent"></ion-spinner>
     </div>
 
     <!-- Pull to Refresh -->
-    <ion-refresher slot="fixed" (ionRefresh)="load($event)">
+    <ion-refresher slot="fixed" (ionRefresh)="refreshHome($event)">
       <ion-refresher-content></ion-refresher-content>
     </ion-refresher>
   </div>
