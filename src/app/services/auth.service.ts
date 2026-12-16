@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AUTH_API_SCOPE, authStorageKey } from './auth-storage';
 import { Preferences } from '@capacitor/preferences';
@@ -100,6 +100,7 @@ export class AuthService {
   athleteProfile = signal<AthleteProfileDTO | null>(null);
   readonly membershipState = signal<string | null>(null);
   coachServiceAllowed = signal<boolean | null>(null);
+  readonly hasCoachAccess = computed(() => !!this.client()?.is_active && this.coachServiceAllowed() === true);
   coach = signal<any | null>(null);
   context = signal<AuthContext | null>(null);
   actorType = signal<ActorType | null>(null);
@@ -348,7 +349,7 @@ export class AuthService {
 
   async getDefaultRoute(): Promise<string> {
     return (await this.getActorType()) === 'coach' ? '/coach/athletes'
-      : this.client()?.id ? this.coachServiceAllowed() === false ? '/tabs/gym' : '/tabs' : '/tabs/gym';
+      : '/tabs';
   }
 
   getClientDisplayName(): string {

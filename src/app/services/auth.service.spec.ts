@@ -79,7 +79,7 @@ describe('Session validation and isolation',()=>{
     const payload={ok:true,token:'personal',user:{id:9,email:'personal@example.test',client_id:null,is_active:true},client:null,
       context:{user_app_id:9,client_id:null,coach_id:null},athlete_profile:{first_name:'Ana',last_name:'',email:'personal@example.test',email_verified:true,privacy_version:'2026-11-15'}};
     const login=auth.login('personal@example.test','password');(await request('app/login')).flush(payload);await login;
-    expect(auth.client()).toBeNull();expect(auth.context()?.coach_id).toBeNull();expect(await auth.getDefaultRoute()).toBe('/tabs/gym');
+    expect(auth.client()).toBeNull();expect(auth.context()?.coach_id).toBeNull();expect(await auth.getDefaultRoute()).toBe('/tabs');
     expect(auth.getClientDisplayName()).toBe('Ana');
     auth.user.set(null);auth.context.set(null);auth.athleteProfile.set(null);await auth.hydrateFromStorage();
     expect(auth.user()?.id).toBe(9);expect(auth.client()).toBeNull();expect(auth.getClientDisplayName()).toBe('Ana');
@@ -95,8 +95,8 @@ describe('Session validation and isolation',()=>{
       client:{id:8,coach_id:7,first_name:'Ana',last_name:'',is_active:false},context:{user_app_id:9,client_id:8,coach_id:7},
       access:{access_state:'expired',can_access_service:false}};
     const login=auth.login('personal@example.test','password');(await request('app/login')).flush(payload);await login;
-    expect(await auth.getDefaultRoute()).toBe('/tabs/gym');expect(await auth.isLoggedIn()).toBeTrue();
-    auth.coachServiceAllowed.set(null);auth.membershipState.set(null);await auth.hydrateFromStorage();expect(auth.membershipState()).toBe('expired');expect(await auth.getDefaultRoute()).toBe('/tabs/gym');
+    expect(await auth.getDefaultRoute()).toBe('/tabs');expect(await auth.isLoggedIn()).toBeTrue();
+    auth.coachServiceAllowed.set(null);auth.membershipState.set(null);await auth.hydrateFromStorage();expect(auth.membershipState()).toBe('expired');expect(await auth.getDefaultRoute()).toBe('/tabs');
     const me=auth.me();(await request('app/me')).flush({...payload,access:{access_state:'active',can_access_service:true}});await me;
     expect(auth.membershipState()).toBe('active');
     expect(await auth.getDefaultRoute()).toBe('/tabs');expect(auth.context()?.user_app_id).toBe(9);
@@ -106,7 +106,7 @@ describe('Session validation and isolation',()=>{
     await Preferences.set({key:authStorageKey('auth_user'),value:JSON.stringify({id:9,client_id:null})});
     await Preferences.set({key:authStorageKey('auth_context'),value:JSON.stringify({user_app_id:9,client_id:null,coach_id:null})});
     spyOnProperty(navigator,'onLine','get').and.returnValue(false);
-    expect(await auth.isLoggedIn()).toBeTrue();expect(await auth.getDefaultRoute()).toBe('/tabs/gym');
+    expect(await auth.isLoggedIn()).toBeTrue();expect(await auth.getDefaultRoute()).toBe('/tabs');
     auth.user.set({id:9,client_id:3});expect(await auth.isLoggedIn(true)).toBeFalse();http.expectNone(()=>true);
   });
   it('ignores unscoped and foreign-server credentials without sending them',async()=>{

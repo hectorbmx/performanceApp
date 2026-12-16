@@ -65,23 +65,33 @@ export class LibraryPage {
     });
   }
 
+  private videoRequest = 0;
+  private catalogRequest = 0;
+
   async ionViewWillEnter() {
+    this.videos = [];
+    this.types = [];
+    this.selectedVideo = null;
+    this.selectedTypeId = null;
+    this.searchTerm = '';
     await Promise.all([this.load(), this.loadCatalog()]);
   }
 
   async load() {
+    const request = ++this.videoRequest;
     this.loading = true;
 
     try {
-      this.videos = await this.libraryApi.index({
+      const videos = await this.libraryApi.index({
         q: this.searchTerm,
         training_type_catalog_id: this.selectedTypeId,
         per_page: 30,
       });
+      if (request === this.videoRequest) this.videos = videos;
     } catch (err: any) {
       await this.toast(err?.message ?? 'No se pudo cargar la biblioteca.');
     } finally {
-      this.loading = false;
+      if (request === this.videoRequest) this.loading = false;
     }
   }
 
@@ -139,9 +149,12 @@ export class LibraryPage {
   }
 
   private async loadCatalog() {
+    const request = ++this.catalogRequest;
     try {
-      this.types = await this.libraryApi.catalog();
+      const types = await this.libraryApi.catalog();
+      if (request === this.catalogRequest) this.types = types;
     } catch (err) {
+      if (request !== this.catalogRequest) return;
       console.warn('No se pudo cargar el catalogo de biblioteca', err);
       this.types = [];
     }

@@ -142,6 +142,7 @@ export class AppComponent implements OnInit, OnDestroy { // Añade implements On
     }
 
     this.handlingMembershipExpired = true;
+    this.auth.coachServiceAllowed.set(false);
 
     const detail = (event as CustomEvent<{ message?: string }>).detail;
     const toast = await this.toastCtrl.create({
@@ -153,7 +154,6 @@ export class AppComponent implements OnInit, OnDestroy { // Añade implements On
     });
 
     await toast.present();
-    await this.router.navigateByUrl('/subscription-history', { replaceUrl: true });
 
     setTimeout(() => {
       this.handlingMembershipExpired = false;
