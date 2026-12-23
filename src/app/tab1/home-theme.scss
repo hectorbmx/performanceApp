@@ -41,3 +41,18 @@
 .tips-preview-loading, .tips-preview-empty { background: var(--athlete-card, #fff); color: var(--athlete-muted, #68686e); border: 0; }
 .progress-bg { stroke: var(--athlete-border, #e5e5ea); }
 .progress-label { letter-spacing: 0; text-transform: none; }
+.day-item.locked:not(.active) { opacity: .58; cursor: default; }
+.coach-view-all { border: 0; background: transparent; padding: 0; cursor: pointer; }
+.coaches-preview { min-width: 0; }
+.coaches-preview-list { display: flex; gap: 12px; width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+.coaches-preview-list::-webkit-scrollbar { display: none; }
+.coaches-preview-list app-coach-directory-card { flex: 0 0 min(86%, 350px); min-width: 0; scroll-snap-align: start; }
+.coaches-preview-dots { display: flex; justify-content: center; gap: 7px; margin-top: 12px; }
+.coaches-preview-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: var(--athlete-border, #a9a9af); cursor: pointer; }
+.coaches-preview-dots button.active { width: 18px; background: var(--athlete-link, #1761d8); }
+.coaches-preview-state { padding: 18px; border-radius: 16px; background: var(--athlete-card, #fff); color: var(--athlete-muted, #68686e); }
+.training-source-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 4px 18px; }
+.training-source-tabs button { min-height: 44px; border: 1px solid var(--athlete-border, #e5e5ea); border-radius: 12px; background: var(--athlete-card, #fff); color: var(--athlete-text, #1c1c1e); font-size: 14px; font-weight: 600; }
+.training-source-tabs button.active { border-color: var(--athlete-link, #007aff); background: var(--athlete-blue-soft, #e8f2ff); color: var(--athlete-link, #007aff); }
+.app-feed-heading { margin: 0 4px 16px; color: var(--athlete-text, #1c1c1e); font-size: 18px; font-weight: 700; }
+.live-badge.app { background: var(--athlete-link, #007aff); color: #fff; }

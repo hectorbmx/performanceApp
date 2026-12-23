@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { addIcons } from 'ionicons';
@@ -14,6 +14,11 @@ import {
 import { ProfileService } from 'src/app/services/profile.service';
 import { IonicModule } from '@ionic/angular';
 import { ToastController } from '@ionic/angular/standalone';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Capacitor } from '@capacitor/core';
+import { ApiService } from 'src/app/services/api.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { AppearanceToggleComponent } from 'src/app/components/appearance-toggle.component';
 
 interface User {
   id: number;
@@ -77,6 +82,7 @@ interface Metric {
   standalone: true,
   imports: [
     IonicModule,
+    AppearanceToggleComponent,
     RouterLink,
     CommonModule, 
     FormsModule
@@ -85,6 +91,9 @@ interface Metric {
 export class UserProfilePage implements OnInit {
 
   loading = true;
+  uploadingAvatar = false;
+  loggingOut = false;
+  private uploadedAvatarUrl: string | null = null;
   profile: any = null;
   error: string | null = null;
 
@@ -109,7 +118,10 @@ export class UserProfilePage implements OnInit {
 
   constructor(
     private profileService: ProfileService,
-    private toastCtrl: ToastController
+    private toastCtrl: ToastController,
+    private api: ApiService,
+    private auth: AuthService,
+    private router: Router
   ) {
     // Registrar los iconos necesarios
     addIcons({
@@ -145,6 +157,10 @@ export class UserProfilePage implements OnInit {
     return `${firstInitial}${lastInitial}`.toUpperCase() || 'A';
   }
 
+  get avatarUrl(): string | null {
+    return this.uploadedAvatarUrl || this.auth.client()?.avatar_url || null;
+  }
+
   // Obtener nombre completo
   get fullName(): string {
     if (!this.client) return '';
@@ -166,9 +182,40 @@ export class UserProfilePage implements OnInit {
   }
 
   // Métodos de edición
-  editAvatar() {
-    console.log('Editar avatar');
-    // TODO: Implementar edición de avatar
+  async editAvatar(): Promise<void> {
+    if (this.uploadingAvatar) return;
+    try {
+      let file: File | null;
+      if (Capacitor.isNativePlatform()) {
+        const photo = await Camera.getPhoto({ quality: 75, resultType: CameraResultType.Uri, source: CameraSource.Prompt, allowEditing: false });
+        if (!photo.webPath) return;
+        const response = await fetch(photo.webPath);
+        file = new File([await response.blob()], `avatar_${Date.now()}.jpg`, { type: 'image/jpeg' });
+      } else {
+        file = await new Promise<File | null>((resolve) => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.onchange = () => resolve(input.files?.[0] ?? null);
+          input.oncancel = () => resolve(null);
+          input.click();
+        });
+      }
+      if (!file) return;
+      this.uploadingAvatar = true;
+      const form = new FormData();
+      form.append('avatar', file);
+      const result = await this.api.postFormData<{ ok: boolean; avatar?: { avatar_url?: string } }>('client/profile/avatar', form);
+      if (!result.ok || !result.avatar?.avatar_url) throw new Error('No se recibió la foto actualizada.');
+      this.uploadedAvatarUrl = result.avatar.avatar_url;
+      await this.auth.me();
+      await this.showToast('Foto actualizada', 'success');
+    } catch (error) {
+      if ((error as Error)?.message?.toLowerCase().includes('cancel')) return;
+      await this.showToast('No se pudo actualizar la foto', 'danger');
+    } finally {
+      this.uploadingAvatar = false;
+    }
   }
 
   private applyProfile(res: any) {
@@ -227,9 +274,15 @@ export class UserProfilePage implements OnInit {
     this.personalExpanded = false;
   }
 
-  logout() {
-    console.log('Cerrar sesión');
-    // TODO: Implementar logout
+  async logout(): Promise<void> {
+    if (this.loggingOut) return;
+    this.loggingOut = true;
+    try {
+      await this.auth.logout();
+    } finally {
+      await this.router.navigateByUrl('/login', { replaceUrl: true });
+      this.loggingOut = false;
+    }
   }
 
   // ==========================================

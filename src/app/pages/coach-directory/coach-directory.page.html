@@ -1,0 +1,21 @@
+<ion-content [fullscreen]="true" class="directory-content">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content></ion-refresher-content></ion-refresher>
+  <main class="directory-shell">
+    <header class="directory-header">
+      <button type="button" class="back-button" (click)="back()" aria-label="Volver al inicio"><ion-icon name="arrow-back-outline"></ion-icon></button>
+      <div><p>Entrena con quien conectes</p><h1>Biblioteca de coaches</h1></div>
+    </header>
+    <p class="intro">Conoce su experiencia, especialidades y formas de contacto.</p>
+    <ion-searchbar placeholder="Buscar coach, especialidad o ciudad" debounce="400" [value]="searchTerm" (ionInput)="search($event)"></ion-searchbar>
+    <p class="count" *ngIf="!loading && !error">{{ total }} {{ total === 1 ? 'coach disponible' : 'coaches disponibles' }}</p>
+    <div class="state" *ngIf="loading"><ion-spinner name="crescent"></ion-spinner><span>Cargando coaches</span></div>
+    <div class="state" *ngIf="!loading && error"><p>{{ error }}</p><button type="button" (click)="load(true)">Reintentar</button></div>
+    <div class="state" *ngIf="!loading && !error && coaches.length === 0"><ion-icon name="search-outline"></ion-icon><p>No encontramos coaches con esa búsqueda.</p></div>
+    <section class="coach-list" aria-label="Coaches" *ngIf="!loading && coaches.length">
+      <app-coach-directory-card *ngFor="let coach of coaches" [coach]="coach"></app-coach-directory-card>
+    </section>
+    <button class="more-button" type="button" *ngIf="!loading && page < lastPage" (click)="load()" [disabled]="loadingMore">
+      {{ loadingMore ? 'Cargando...' : 'Ver más coaches' }}
+    </button>
+  </main>
+</ion-content>

@@ -86,10 +86,7 @@ export class TrainingDetailsPage implements OnInit {
   loading = true;
   errorMsg: string | null = null;
 
-  expandedSectionId: number | null = null;
-
-  editingSectionValue: string = '';
-  editingSectionNotes: string = '';
+  selectedResultSection: TrainingSectionDTO | null = null;
   
   editingResultValue: string = '';
   editingResultNotes: string = '';
@@ -167,29 +164,6 @@ if (sessionId && !Number.isNaN(sessionId)) {
 openOfflineRecorder(): void {
   if (this.assignmentId) void this.router.navigate(['/workout-recorder'], { queryParams: { assignment: this.assignmentId } });
 }
-
-toggleSectionResult(section: TrainingSectionDTO) {
-    // Solo expandimos si acepta resultados y no está completada
-    if (!section.accepts_results ) return;
-
-    if (this.expandedSectionId === section.id) {
-      this.expandedSectionId = null;
-      this.editingSectionValue = '';
-      this.editingSectionNotes = '';
-      return;
-    }
-
-      this.expandedSectionId = section.id;
-  this.editingResultValue = section.result?.value ?? '';
-  this.editingResultNotes = section.result?.notes ?? '';
-  }
-
-  cancelSectionResultEdit(ev: Event) {
-    ev.stopPropagation();
-    this.expandedSectionId = null;
-    this.editingSectionValue = '';
-    this.editingSectionNotes = '';
-  }
 
   async loadDetails() {
     if (!this.assignmentId) return;
@@ -741,18 +715,65 @@ private buildYoutubeEmbedUrl(id: string): string {
     }
   }
   onAddResult(section: TrainingSectionDTO) {
-  // abre/cierra estilo acordeón
-  if (this.expandedSectionId === section.id) {
-    this.cancelResultEdit();
-    return;
-  }
- 
+    if (!section.accepts_results) return;
+    this.selectedResultSection = section;
+    this.editingResultValue = section.result?.value == null ? '' :
+      section.result_type === 'time' ? this.formatTime(section.result.value) : String(section.result.value);
+    this.editingResultNotes = section.result?.notes ?? '';
+    this.errorMsg = null;
+}
 
-  this.expandedSectionId = section.id;
+private formatTime(value: unknown): string {
+  if (typeof value === 'string' && value.includes(':')) return value;
+  const total = Number(value);
+  if (!Number.isFinite(total) || total < 0) return String(value ?? '');
+  const seconds = Math.floor(total);
+  const two = (part: number) => String(part).padStart(2, '0');
+  const minutes = Math.floor(seconds / 60);
+  return minutes >= 60
+    ? `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(seconds % 60)}`
+    : `${two(minutes)}:${two(seconds % 60)}`;
+}
 
-  // si ya existe un result, precarga
-  this.editingResultValue = section.result?.value ?? '';
-  this.editingResultNotes = section.result?.notes ?? '';
+displayResultValue(section: TrainingSectionDTO): string {
+  const value = section.result?.value;
+  if (value == null) return '';
+  if (section.result_type === 'time') return this.formatTime(value);
+  if (section.result_type === 'boolean') return value ? 'Sí' : 'No';
+  return String(value);
+}
+
+displayResultUnit(section: TrainingSectionDTO): string {
+  if (section.result_type === 'time' || section.result_type === 'note') return '';
+  const configured = section.result?.unit || section.unit;
+  if (configured) return configured;
+  return ({ reps: 'reps', rounds: 'rondas', sets: 'series', calories: 'kcal', points: 'pts' } as Record<string, string>)[section.result_type ?? ''] ?? '';
+}
+
+resultInputHint(section: TrainingSectionDTO): string {
+  if (section.result_type === 'time') return '(mm:ss o hh:mm:ss)';
+  const unit = this.displayResultUnit(section);
+  return unit ? `(${unit})` : '';
+}
+
+resultInputType(section: TrainingSectionDTO): 'text' | 'number' {
+  return ['reps', 'rounds', 'sets', 'weight', 'distance', 'calories', 'points'].includes(section.result_type ?? '') ? 'number' : 'text';
+}
+
+resultInputMode(section: TrainingSectionDTO): string {
+  return ['time', 'reps', 'rounds', 'sets'].includes(section.result_type ?? '') ? 'numeric' :
+    this.resultInputType(section) === 'number' ? 'decimal' : 'text';
+}
+
+resultInputStep(section: TrainingSectionDTO): string | null {
+  if (['reps', 'rounds', 'sets'].includes(section.result_type ?? '')) return '1';
+  return this.resultInputType(section) === 'number' ? 'any' : null;
+}
+
+resultInputPlaceholder(section: TrainingSectionDTO): string {
+  if (section.result_type === 'time') return '00:00';
+  if (['reps', 'rounds', 'sets'].includes(section.result_type ?? '')) return '0';
+  return this.resultInputType(section) === 'number' ? '0.0' : 'Escribe tu resultado';
 }
 
 
@@ -780,10 +801,12 @@ private buildYoutubeEmbedUrl(id: string): string {
     this.savingSectionId = null;
   }
 }
-cancelResultEdit() {
-  this.expandedSectionId = null;
+cancelResultEdit(force = false) {
+  if (this.savingResult && !force) return;
+  this.selectedResultSection = null;
   this.editingResultValue = '';
   this.editingResultNotes = '';
+  this.errorMsg = null;
 }
 async saveSectionResult(section: TrainingSectionDTO) {
   if (!this.assignmentId) return;
@@ -792,7 +815,7 @@ async saveSectionResult(section: TrainingSectionDTO) {
   // Forzamos a TS a tratarlo como número para la API
   const assignmentId = this.assignmentId as number;
 
-  const value = (this.editingResultValue ?? '').toString().trim();
+  const value = (this.editingResultValue ?? '').toString().trim().replace(',', '.');
   if (!value) {
     this.errorMsg = 'Captura un resultado.';
     return;
@@ -801,6 +824,20 @@ async saveSectionResult(section: TrainingSectionDTO) {
   if (!section.result_type) {
     this.errorMsg = 'Esta sección no tiene tipo de resultado configurado.';
     this.savingResult = false;
+    return;
+  }
+
+  if (section.result_type === 'time' && !/^\d+:[0-5]\d(?::[0-5]\d)?$/.test(value)) {
+    this.errorMsg = 'Escribe el tiempo como mm:ss o hh:mm:ss.';
+    return;
+  }
+  if (['reps', 'rounds', 'sets'].includes(section.result_type) && !/^(0|[1-9]\d*)$/.test(value)) {
+    this.errorMsg = 'Escribe un número entero igual o mayor que cero.';
+    return;
+  }
+  if (['weight', 'distance', 'calories', 'points'].includes(section.result_type) &&
+      (!/^\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value)))) {
+    this.errorMsg = 'Escribe un número igual o mayor que cero.';
     return;
   }
 
@@ -844,7 +881,7 @@ async saveSectionResult(section: TrainingSectionDTO) {
       await this.completeTraining();
     }
 
-    this.cancelResultEdit();
+    this.cancelResultEdit(true);
     await this.showSuccessToast('Resultado guardado');
   } catch (e: any) {
     console.error('[saveSectionResult] ERROR', e);
@@ -871,11 +908,7 @@ async completeTraining() {
   }
 }
 onEditResult(section: TrainingSectionDTO) {
-  if (!section.accepts_results) return;
-
-  this.expandedSectionId = section.id;
-  this.editingResultValue = section.result?.value ?? '';
-  this.editingResultNotes = section.result?.notes ?? '';
+  this.onAddResult(section);
 }
 
 

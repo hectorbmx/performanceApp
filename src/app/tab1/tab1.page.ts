@@ -1,5 +1,5 @@
 import { AppearanceToggleComponent } from '../components/appearance-toggle.component';
-import { Component, OnDestroy, computed, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router'; // Importar Router
 import {
@@ -25,10 +25,13 @@ import {
 
 import { TrainingApiService, TrainingFeedItemDTO } from '../services/training-api.service';
 import { ApiService } from '../services/api.service';
+import { AppWorkout, DailyWorkoutResponse } from '../services/daily-workout.types';
 import { AuthService } from '../services/auth.service';
 import { HealthMetricsService, type HealthMetricKey } from '../services/health-metrics.service';
 import { NotificationNavigationService } from '../services/notification-navigation.service';
 import { AthleteTipCardDTO, AthleteTipsService, AthleteTipType } from '../services/athlete-tips.service';
+import { CoachDirectoryCard, CoachDirectoryService } from '../services/coach-directory.service';
+import { CoachDirectoryCardComponent } from '../components/coach-directory-card/coach-directory-card.component';
 import type { AppNotificationDTO } from 'src/app/services/auth.service'; // ajusta ruta si aplica
 import { useWorkoutCoverOnError, workoutCoverForSession } from 'src/app/workout-covers';
 
@@ -47,6 +50,7 @@ type CalendarDay = {
   standalone: true,
   imports: [
     AppearanceToggleComponent,
+    CoachDirectoryCardComponent,
     CommonModule,IonText,
     IonContent,IonButton,
     IonHeader,IonButtons,
@@ -91,6 +95,12 @@ export class Tab1Page implements OnDestroy {
   sessionId: number | null = null;
   days: CalendarDay[] = [];
   selectedDate: string | null = null;
+  coachSelectedDate: string | null = null;
+  appTodayDate: string | null = null;
+  activeFeed: 'coach' | 'app' = 'coach';
+  appWorkouts: AppWorkout[] = [];
+  appWorkoutsLoading = false;
+  appWorkoutsError: string | null = null;
 
   clientName = '';
   clientAvatarUrl: string = '';
@@ -115,6 +125,12 @@ tipsPreviewImageUrls: Record<number, string> = {};
 tipsLoading = false;
 tipsErrorMsg: string | null = null;
 private readonly tipsApi = inject(AthleteTipsService);
+private readonly coachesApi = inject(CoachDirectoryService);
+coachesPreview: CoachDirectoryCard[] = [];
+coachesLoading = false;
+coachesError: string | null = null;
+currentCoachSlide = 0;
+@ViewChild('coachesCarousel') private coachesCarousel?: ElementRef<HTMLDivElement>;
 
   constructor(
     private trainingApi: TrainingApiService,
@@ -138,11 +154,27 @@ private readonly tipsApi = inject(AthleteTipsService);
   }
 
   get hasCoachAccess() { return this.auth.hasCoachAccess(); }
+  get hasCoachLink() { return !!this.auth.client()?.coach_id; }
+
+  calendarCanSelect(date: string): boolean {
+    return this.activeFeed === 'coach' ? this.hasCoachAccess : date === this.appTodayDate;
+  }
+
+  selectFeed(feed: 'coach' | 'app'): void {
+    if (feed === 'coach' && !this.hasCoachLink) return;
+    this.activeFeed = feed;
+    this.selectedDate = feed === 'app' ? this.appTodayDate : this.coachSelectedDate;
+    if (feed === 'coach') this.computeTodayUpcoming();
+  }
+
+  openAppWorkout(workout: AppWorkout): void {
+    void this.router.navigate(['/master-workout', workout.version_id]);
+  }
 
   openGym() { void this.router.navigate(['/tabs/gym']); }
 
   openProfile() {
-    this.router.navigate([this.hasCoachAccess ? '/tabs/tab3' : '/account']);
+    this.router.navigate([this.hasCoachAccess ? '/user-profile' : '/account']);
   }
 
   async openNotification(notification: AppNotificationDTO) {
@@ -180,6 +212,8 @@ private readonly tipsApi = inject(AthleteTipsService);
     this.todayItems = [];
     this.upcoming = [];
     this.tipsPreview = [];
+    this.coachesPreview = [];
+    this.currentCoachSlide = 0;
     this.clearTipsPreviewImageUrls();
     await this.auth.hydrateFromStorage();
     this.clientName = this.auth.getClientDisplayName();
@@ -197,7 +231,11 @@ private readonly tipsApi = inject(AthleteTipsService);
     }
 
     if (request !== this.homeRequest) return;
-    await Promise.all([this.load(), this.loadTipsPreview(), this.hasCoachAccess ? this.loadHealthToday() : undefined]);
+    if (!this.hasCoachLink) this.activeFeed = 'app';
+    await Promise.all([
+      this.load(), this.loadAppWorkouts(), this.loadTipsPreview(), this.loadCoachesPreview(),
+      this.hasCoachAccess ? this.loadHealthToday() : undefined,
+    ]);
   }
 
   private async loadStreak(request: number) {
@@ -309,8 +347,8 @@ private readonly tipsApi = inject(AthleteTipsService);
     return d.toISOString();
   }
 
-  private buildDays() {
-    const now = new Date();
+  private buildDays(todayIso?: string) {
+    const now = todayIso ? new Date(`${todayIso}T12:00:00`) : new Date();
     const start = new Date(now);
     start.setDate(now.getDate() - 2);
 
@@ -340,11 +378,19 @@ private readonly tipsApi = inject(AthleteTipsService);
 
     this.days = list;
     this.selectedDate = list.find(d => d.isToday)?.date ?? null;
+    if (!todayIso) {
+      this.coachSelectedDate = this.selectedDate;
+      this.appTodayDate = this.selectedDate;
+    }
   }
 
   selectDay(date: string) {
+    if (!this.calendarCanSelect(date)) return;
     this.selectedDate = date;
-    this.computeTodayUpcoming();
+    if (this.activeFeed === 'coach') {
+      this.coachSelectedDate = date;
+      this.computeTodayUpcoming();
+    }
   }
 
 // private computeTodayUpcoming() {
@@ -407,6 +453,27 @@ async startWorkout(item: TrainingFeedItemDTO) {
   }
 }
 
+  async loadAppWorkouts(): Promise<void> {
+    const request = this.homeRequest;
+    this.appWorkoutsLoading = true;
+    this.appWorkoutsError = null;
+    try {
+      const response = await this.api.get<DailyWorkoutResponse>('app/daily-workout');
+      if (request !== this.homeRequest) return;
+      this.appWorkouts = response.data ?? [];
+      this.appTodayDate = response.date;
+      this.buildDays(response.date);
+      this.selectedDate = this.activeFeed === 'app' ? response.date : this.coachSelectedDate;
+      if (this.activeFeed === 'coach') this.computeTodayUpcoming();
+    } catch (error: any) {
+      if (request !== this.homeRequest) return;
+      this.appWorkouts = [];
+      this.appWorkoutsError = error?.message ?? 'No pudimos cargar los entrenamientos de la app.';
+    } finally {
+      if (request === this.homeRequest) this.appWorkoutsLoading = false;
+    }
+  }
+
   async load() {
     const request = this.homeRequest;
     this.loading = this.hasCoachAccess;
@@ -449,6 +516,49 @@ async loadTipsPreview() {
 
 async openTips() {
   await this.router.navigate(['/tabs/tips']);
+}
+
+async loadCoachesPreview(): Promise<void> {
+  const request = this.homeRequest;
+  this.coachesLoading = true;
+  this.coachesError = null;
+  try {
+    const result = await this.coachesApi.index({ per_page: 3 });
+    if (request === this.homeRequest) {
+      this.coachesPreview = result.data;
+      this.currentCoachSlide = 0;
+    }
+  } catch (error: any) {
+    if (request === this.homeRequest) {
+      this.coachesPreview = [];
+      this.coachesError = error?.message ?? 'No pudimos cargar los coaches.';
+    }
+  } finally {
+    if (request === this.homeRequest) this.coachesLoading = false;
+  }
+}
+
+openCoachesDirectory(): void {
+  void this.router.navigate(['/tabs/coaches']);
+}
+
+onCoachesScroll(event: Event): void {
+  const viewport = event.target as HTMLDivElement;
+  const slides = Array.from(viewport.querySelectorAll<HTMLElement>('app-coach-directory-card'));
+  if (!slides.length) return;
+  const origin = slides[0].offsetLeft;
+  this.currentCoachSlide = slides.reduce((closest, slide, index) =>
+    Math.abs(slide.offsetLeft - origin - viewport.scrollLeft) < Math.abs(slides[closest].offsetLeft - origin - viewport.scrollLeft)
+      ? index : closest, 0);
+}
+
+selectCoachSlide(index: number): void {
+  const viewport = this.coachesCarousel?.nativeElement;
+  const slide = viewport?.querySelectorAll<HTMLElement>('app-coach-directory-card')[index];
+  if (!viewport || !slide) return;
+  const firstSlide = viewport.querySelector<HTMLElement>('app-coach-directory-card');
+  viewport.scrollTo({ left: slide.offsetLeft - (firstSlide?.offsetLeft ?? 0), behavior: 'smooth' });
+  this.currentCoachSlide = index;
 }
 
 async openTip(tip: AthleteTipCardDTO) {

@@ -1,0 +1,134 @@
+<ion-header translucent="true">
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-back-button defaultHref="/tabs/tab1"></ion-back-button></ion-buttons>
+    <ion-title>Entrenamiento</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="td-shell">
+    <div class="td-loading" *ngIf="loading">
+      <ion-spinner name="crescent"></ion-spinner>
+      <div class="td-loading-text">Cargando entrenamiento…</div>
+    </div>
+    <p class="mw-error" role="alert" *ngIf="!loading && error">{{ error }}</p>
+
+    <ng-container *ngIf="!loading && workout as wod">
+      <section class="td-card td-hero">
+        <div class="td-cover">
+          <img class="td-cover-img" [src]="wod.cover_url || fallbackCover(wod.version_id)" alt=""
+            (error)="coverError($event, fallbackCover(wod.version_id))" />
+          <div class="td-cover-overlay"></div>
+        </div>
+        <div class="td-hero-body">
+          <div class="td-badges">
+            <span class="td-badge">DE LA APP</span>
+            <span class="td-badge is-soft">{{ date }}</span>
+          </div>
+          <h1 class="td-title">{{ wod.title }}</h1>
+          <div class="td-meta">
+            <div class="td-meta-item"><ion-icon name="time-outline"></ion-icon><span>{{ wod.duration_minutes }} mins</span></div>
+            <div class="td-meta-item"><ion-icon name="barbell-outline"></ion-icon><span>{{ levelLabel }}</span></div>
+            <div class="td-meta-item"><ion-icon name="fitness-outline"></ion-icon><span>{{ formatLabel }}</span></div>
+            <div class="td-meta-item" *ngIf="modeLabel"><ion-icon name="flash-outline"></ion-icon><span>{{ modeLabel }}</span></div>
+          </div>
+          <p class="td-notes" *ngIf="wod.description">{{ wod.description }}</p>
+          <p class="mw-goal" *ngIf="wod.goal"><strong>Objetivo:</strong> {{ wod.goal }}</p>
+          <div class="td-progress" *ngIf="scoredCount > 0">
+            <div class="td-progress-row"><div class="td-progress-label">Progreso</div><div class="td-progress-value">{{ completedCount }} / {{ scoredCount }}</div></div>
+            <div class="td-progress-bar"><div class="td-progress-fill" [style.width.%]="completedCount * 100 / scoredCount"></div></div>
+            <div class="td-progress-sub">Resultados registrados</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="td-section">
+        <div class="td-section-header">
+          <h2 class="td-section-title">Secciones</h2>
+          <span class="td-section-sub">{{ sectionCount }} {{ sectionCount === 1 ? 'item' : 'items' }}</span>
+        </div>
+        <div class="td-list" *ngIf="wod.format === 'training'">
+          <article class="td-card td-item" *ngFor="let section of wod.sections; let index = index">
+            <div class="td-item-head">
+              <div class="td-item-left"><div class="td-order">#{{ index + 1 }}</div><div class="td-item-title">{{ section.name }}</div></div>
+              <span class="td-chip" *ngIf="section.score?.enabled" [class.is-done]="!!resultFor('section', index)">
+                {{ resultFor('section', index) ? 'Hecho' : 'Pendiente' }}
+              </span>
+            </div>
+            <div class="td-item-desc mw-rich" [innerHTML]="section.body_html"></div>
+            <span class="mw-ranking" *ngIf="section.score?.leaderboard">Cuenta para leaderboard</span>
+            <ng-container *ngIf="resultFor('section', index) as result">
+              <div class="td-result"><div class="td-result-main"><div class="td-result-value">{{ resultValue(result) }}</div>
+                <div class="td-result-unit" *ngIf="result.result_type !== 'time' && result.unit">{{ result.unit }}</div></div>
+                <div class="td-result-notes" *ngIf="result.notes">{{ result.notes }}</div>
+                <div class="td-result-date">{{ result.recorded_at | date:'medium' }}</div>
+              </div>
+            </ng-container>
+            <div class="td-item-actions" *ngIf="section.score?.enabled">
+              <button class="td-link" type="button" (click)="openResult('section', index, section.name, section.score)">
+                {{ resultFor('section', index) ? 'Editar resultado' : 'Registrar resultado' }}
+              </button>
+            </div>
+          </article>
+        </div>
+        <div class="td-list" *ngIf="wod.format === 'gym'">
+          <article class="td-card td-item" *ngFor="let exercise of wod.exercises; let index = index">
+            <div class="td-item-head">
+              <div class="td-item-left"><div class="td-order">#{{ index + 1 }}</div><div class="td-item-title">{{ exercise.name }}</div></div>
+              <span class="td-chip" *ngIf="exercise.score?.enabled" [class.is-done]="!!resultFor('exercise', index)">
+                {{ resultFor('exercise', index) ? 'Hecho' : 'Pendiente' }}
+              </span>
+            </div>
+            <p class="td-item-desc mw-prescription">{{ exercise.sets }} series · {{ exercise.reps_min }}–{{ exercise.reps_max }} reps</p>
+            <div class="mw-exercise-meta">
+              <span *ngIf="exercise.target_rir != null">RIR {{ exercise.target_rir }}</span>
+              <span *ngIf="exercise.rest_seconds != null">Descanso {{ exercise.rest_seconds }} s</span>
+            </div>
+            <p class="td-item-desc" *ngIf="exercise.notes">{{ exercise.notes }}</p>
+            <img class="mw-demo" *ngIf="exercise.demo_url" [src]="exercise.demo_url" [alt]="'Demostración de ' + exercise.name" loading="lazy" />
+            <span class="mw-ranking" *ngIf="exercise.score?.leaderboard">Cuenta para leaderboard</span>
+            <ng-container *ngIf="resultFor('exercise', index) as result">
+              <div class="td-result"><div class="td-result-main"><div class="td-result-value">{{ resultValue(result) }}</div>
+                <div class="td-result-unit" *ngIf="result.result_type !== 'time' && result.unit">{{ result.unit }}</div></div>
+                <div class="td-result-notes" *ngIf="result.notes">{{ result.notes }}</div>
+                <div class="td-result-date">{{ result.recorded_at | date:'medium' }}</div>
+              </div>
+            </ng-container>
+            <div class="td-item-actions" *ngIf="exercise.score?.enabled">
+              <button class="td-link" type="button" (click)="openResult('exercise', index, exercise.name, exercise.score)">
+                {{ resultFor('exercise', index) ? 'Editar resultado' : 'Registrar resultado' }}
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </ng-container>
+
+    <div class="td-result-modal-backdrop" *ngIf="selected as item" (click)="closeResult()">
+      <section class="td-result-modal" role="dialog" aria-modal="true" aria-labelledby="master-result-title" (click)="$event.stopPropagation()">
+        <div class="td-result-modal-head">
+          <div><span class="td-result-modal-kicker">{{ item.name }}</span>
+            <h2 id="master-result-title">{{ resultFor(item.kind, item.index) ? 'Editar resultado' : 'Registrar resultado' }}</h2></div>
+          <button type="button" class="td-result-modal-close" aria-label="Cerrar" [disabled]="saving" (click)="closeResult()">×</button>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label" for="master-result-value">Resultado <span class="td-form-hint">{{ inputHint(item.score) }}</span></label>
+          <input id="master-result-value" class="td-form-input" [type]="inputType(item.score)"
+            [attr.inputmode]="inputMode(item.score)" [attr.step]="inputStep(item.score)"
+            [attr.min]="inputType(item.score) === 'number' ? 0 : null" [placeholder]="item.score.result_type === 'time' ? '00:00' : 'Escribe tu resultado'"
+            [(ngModel)]="editingValue" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label" for="master-result-notes">Notas (opcional)</label>
+          <textarea id="master-result-notes" class="td-form-textarea" rows="3" placeholder="Agrega comentarios..."
+            [(ngModel)]="editingNotes" [ngModelOptions]="{ standalone: true }"></textarea>
+        </div>
+        <p class="td-result-modal-error" role="alert" *ngIf="resultError">{{ resultError }}</p>
+        <div class="td-form-actions">
+          <button class="td-btn-cancel" type="button" [disabled]="saving" (click)="closeResult()">Cancelar</button>
+          <button class="td-btn-save" type="button" [disabled]="saving" (click)="saveResult()">{{ saving ? 'Enviando...' : 'Guardar' }}</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</ion-content>

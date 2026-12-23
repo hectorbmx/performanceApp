@@ -1,0 +1,17 @@
+@use '../../athlete-design' as athlete;
+@include athlete.base;
+:host { display: block; }
+.directory-content { --background: var(--athlete-bg, #f5f5f7); color: var(--athlete-text, #1c1c1e); }
+.directory-shell { width: min(100%, 800px); margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px 36px; }
+.directory-header { display: flex; align-items: center; gap: 12px; }
+.directory-header p { margin: 0 0 4px; color: var(--athlete-muted, #68686e); font-size: 12px; }
+.directory-header h1 { margin: 0; font-size: 25px; line-height: 1.15; }
+.back-button { border: 0; background: var(--athlete-card, #fff); color: var(--athlete-text, #1c1c1e); width: 42px; height: 42px; border-radius: 50%; flex: 0 0 42px; }
+.back-button ion-icon { font-size: 22px; }
+.intro { margin: 16px 0; color: var(--athlete-muted, #68686e); font-size: 14px; }
+ion-searchbar { --background: var(--athlete-card, #fff); --color: var(--athlete-text, #1c1c1e); --border-radius: 13px; padding: 0; }
+.count { color: var(--athlete-muted, #68686e); font-size: 13px; margin: 18px 0 12px; }
+.coach-list { display: grid; gap: 12px; }
+.state { display: flex; gap: 12px; align-items: center; justify-content: center; flex-direction: column; padding: 30px 16px; border-radius: 18px; background: var(--athlete-card, #fff); color: var(--athlete-muted, #68686e); text-align: center; }
+.state button, .more-button { border: 0; border-radius: 12px; padding: 12px 18px; background: var(--athlete-link, #1761d8); color: #fff; font-weight: 700; }
+.more-button { display: block; width: 100%; margin: 18px 0; }

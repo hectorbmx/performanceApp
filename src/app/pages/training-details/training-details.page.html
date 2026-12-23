@@ -7,7 +7,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true" [class.lift-resting]="restNext">
+<ion-content [class.lift-resting]="restNext">
   <div class="td-shell">
 
     <p role="alert" *ngIf="errorMsg">{{errorMsg}}</p>
@@ -229,22 +229,8 @@
             <ng-container *ngIf="section.accepts_results">
               <div class="td-result" *ngIf="section.result; else noResult">
                 <div class="td-result-main">
-                  <div class="td-result-value">{{ section.result.value }}</div>
-
-                  <!-- 1) unit desde el resultado (si viene) -->
-                  <div class="td-result-unit" *ngIf="section.result.unit">
-                    {{ section.result.unit }}
-                  </div>
-
-                  <!-- 2) fallback: unit desde la sección -->
-                  <div class="td-result-unit" *ngIf="!section.result.unit && section.unit">
-                    {{ section.unit }}
-                  </div>
-
-                  <!-- 3) último fallback: tipo -->
-                  <div class="td-result-unit" *ngIf="!section.result.unit && !section.unit && section.result_type">
-                    {{ section.result_type }}
-                  </div>
+                  <div class="td-result-value">{{ displayResultValue(section) }}</div>
+                  <div class="td-result-unit" *ngIf="displayResultUnit(section)">{{ displayResultUnit(section) }}</div>
                 </div>
 
                 <div class="td-result-notes" *ngIf="section.result.notes">
@@ -298,104 +284,43 @@
         </div>
       </div>
 
-      <div class="td-inline-form" *ngIf="section.accepts_results && expandedSectionId === section.id">
-        </div>
-
-            <!-- Actions -->
-  <div class="td-item-actions">
-              <!-- Registrar resultado: SOLO si acepta resultados -->
-<button
-  class="td-link"
-  type="button"
-  *ngIf="section.accepts_results && !section.result"
-  (click)="onAddResult(section)"
->
-  Registrar resultado
-</button>
-
-
-
-  <!-- Editar (solo si YA hay resultado) -->
-<button
-  class="td-link"
-  type="button"
-  *ngIf="section.accepts_results && section.result"
-  (click)="onEditResult(section)"
->
-  Editar resultado
-</button>
-
-              <!-- Expanded inline form (solo si acepta resultados y es la sección expandida) -->
-<div
-  class="td-inline-form"
-  *ngIf="section.accepts_results && expandedSectionId === section.id"
-  (click)="$event.stopPropagation()"
->
-  <div class="td-form-group">
-    <label class="td-form-label">
-      Resultado
-      <span class="td-form-hint" *ngIf="section.result_type">  ({{ section.unit || section.result_type }})</span>
-    </label>
-
-    <input
-      class="td-form-input"
-      type="text"
-      [(ngModel)]="editingResultValue"
-      [ngModelOptions]="{ standalone: true }"
-
-      placeholder="Ej: 100 / 12:30 / completado…"
-    />
-  </div>
-
-  <div class="td-form-group">
-    <label class="td-form-label">Notas (opcional)</label>
-    <textarea
-    class="td-textarea"
-    rows="2"
-    [(ngModel)]="editingResultNotes"
-    [ngModelOptions]="{ standalone: true }"
-    placeholder="Agrega comentarios..."
-  ></textarea>
-
-  </div>
-
-  <div class="td-form-actions">
-    <button class="td-btn-cancel" type="button" (click)="cancelSectionResultEdit($event)">
-      Cancelar
-    </button>
-
-<!-- <button
-  class="td-btn-save"
-  type="button"
-  (click)="saveSectionResult(section)"
->      Guardar
-    </button> -->
-    <button
-        class="td-btn-save"
-        type="button"
-        (click)="saveSectionResult(section)"
-        [disabled]="isSectionSaving(section.id)"
-      >
-        <ng-container *ngIf="isSectionSaving(section.id)">
-          <span class="spinner"></span> 
-          Enviando...
-        </ng-container>
-
-        <ng-container *ngIf="!isSectionSaving(section.id)">
-          Guardar
-        </ng-container>
-      </button>
-  </div>
-</div>
-
-
-            </div>
-
           </article>
         </div>
       </section>
 
     </ng-container>
+
+    <div class="td-result-modal-backdrop" *ngIf="selectedResultSection as section" (click)="cancelResultEdit()">
+      <section class="td-result-modal" role="dialog" aria-modal="true" aria-labelledby="result-modal-title" (click)="$event.stopPropagation()">
+        <div class="td-result-modal-head">
+          <div>
+            <span class="td-result-modal-kicker">{{ section.name }}</span>
+            <h2 id="result-modal-title">{{ section.result ? 'Editar resultado' : 'Registrar resultado' }}</h2>
+          </div>
+          <button type="button" class="td-result-modal-close" aria-label="Cerrar" [disabled]="isSectionSaving(section.id)" (click)="cancelResultEdit()">
+            <ion-icon name="close-outline"></ion-icon>
+          </button>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label" for="section-result-value">Resultado <span class="td-form-hint">{{ resultInputHint(section) }}</span></label>
+          <input id="section-result-value" class="td-form-input" [type]="resultInputType(section)"
+            [attr.inputmode]="resultInputMode(section)" [attr.step]="resultInputStep(section)" [attr.min]="resultInputType(section) === 'number' ? 0 : null"
+            [(ngModel)]="editingResultValue" [ngModelOptions]="{ standalone: true }" [placeholder]="resultInputPlaceholder(section)" />
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label" for="section-result-notes">Notas (opcional)</label>
+          <textarea id="section-result-notes" class="td-form-textarea" rows="3" [(ngModel)]="editingResultNotes"
+            [ngModelOptions]="{ standalone: true }" placeholder="Agrega comentarios..."></textarea>
+        </div>
+        <p class="td-result-modal-error" role="alert" *ngIf="errorMsg">{{ errorMsg }}</p>
+        <div class="td-form-actions">
+          <button class="td-btn-cancel" type="button" [disabled]="isSectionSaving(section.id)" (click)="cancelResultEdit()">Cancelar</button>
+          <button class="td-btn-save" type="button" [disabled]="isSectionSaving(section.id)" (click)="saveSectionResult(section)">
+            {{ isSectionSaving(section.id) ? 'Enviando...' : 'Guardar' }}
+          </button>
+        </div>
+      </section>
+    </div>
 
     <button
       *ngIf="!loading && detail"

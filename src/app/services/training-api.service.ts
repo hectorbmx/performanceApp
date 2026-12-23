@@ -100,7 +100,7 @@ export interface TrainingSectionDTO {
   accepts_results: boolean;
   videos: LibraryVideoDTO[];
   // ✅ Tipo real: lo que el coach eligió
-  result_type: 'number' | 'time' | 'text' | 'bool' | 'json' | null;
+  result_type: string | null;
   lifting_blocks: TrainingLiftingBlockDTO[];
   
 
@@ -389,7 +389,7 @@ private mapLiftingBlocks(blocks: any[] | null | undefined): TrainingLiftingBlock
     is_completed: !!sec.is_completed, // Fuerza valor booleano
     // ✅ Nuevo: completado viene del backend (results o completions)
     completed: !!(sec.is_completed ?? sec.completed ?? r),
-    unit: sec.unit_default ?? null,
+    unit: sec.unit ?? sec.unit_default ?? null,
 
     // ✅ Resultado normalizado para tu HTML (mantiene completed_at)
     // ✅ Resultado normalizado para tu HTML (mantiene completed_at + agrega recorded_at)
@@ -464,16 +464,12 @@ async showFree(sessionId: number): Promise<{ ok: boolean; data: TrainingDetailDT
   }
 
   const d = resp.data;
-type ResultType = 'number' | 'time' | 'text' | 'bool' | 'json';
-const allowedTypes: ResultType[] = ['number', 'time', 'text', 'bool', 'json'];
   const sections: TrainingSectionDTO[] = (d.sections ?? []).map((sec: any) => {
-  const rtRaw = sec.result_type ?? null;
-  const rt: ResultType | null =
-    rtRaw && allowedTypes.includes(rtRaw) ? rtRaw : null;
+  const rt: string | null = sec.result_type ?? null;
 
   return {
     id: sec.id,
-    unit: sec.unit_default ?? null,
+    unit: sec.unit ?? sec.unit_default ?? null,
 
     order: sec.order,
     name: sec.name,

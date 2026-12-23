@@ -1,9 +1,10 @@
 <ion-header [translucent]="true" class="ion-no-border">
   <ion-toolbar class="custom-toolbar">
     <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/tab3"></ion-back-button>
+      <ion-back-button defaultHref="/tabs/tab1"></ion-back-button>
     </ion-buttons>
     <ion-title>Mi perfil</ion-title>
+    <ion-buttons slot="end"><app-appearance-toggle></app-appearance-toggle></ion-buttons>
   </ion-toolbar>
 </ion-header>
 
@@ -24,14 +25,15 @@
     
     <!-- User Header -->
     <div class="user-header">
-      <!-- <div class="avatar-container">
+      <div class="avatar-container">
         <div class="avatar-circle">
-          <span class="avatar-initials">{{ getInitials() }}</span>
+          <img *ngIf="avatarUrl; else avatarInitials" class="avatar-photo" [src]="avatarUrl" alt="Foto de perfil">
+          <ng-template #avatarInitials><span class="avatar-initials">{{ getInitials() }}</span></ng-template>
         </div>
-        <button class="edit-avatar-btn" (click)="editAvatar()">
+        <button type="button" class="edit-avatar-btn" (click)="editAvatar()" [disabled]="uploadingAvatar" aria-label="Cambiar foto de perfil">
           <ion-icon name="create-outline"></ion-icon>
         </button>
-      </div> -->
+      </div>
       
       <h1 class="user-name">{{ fullName }}</h1>
       <p class="user-email">{{ client?.email }}</p>
@@ -252,7 +254,10 @@
       </div>
     </div>
 
-    <p><a routerLink="/account">Mi cuenta, privacidad y eliminación</a></p>
+    <div class="profile-actions">
+      <a routerLink="/account">Mi cuenta, privacidad y eliminación</a>
+      <button type="button" class="btn-danger" (click)="logout()" [disabled]="loggingOut">{{ loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión' }}</button>
+    </div>
     <!-- Action Buttons -->
     <!-- <div class="actions-section">
       <button class="btn-primary" disabled>

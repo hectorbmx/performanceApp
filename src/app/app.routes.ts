@@ -58,6 +58,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/training-details/training-details.page').then(m => m.TrainingDetailsPage),
   },
   {
+    path: 'master-workout/:versionId',
+    canMatch: [authGuard],
+    loadComponent: () => import('./pages/master-workout/master-workout.page').then(m => m.MasterWorkoutPage),
+  },
+  {
     path: 'tips/:id',
     canMatch: [authGuard],
     loadComponent: () => import('./pages/tip-detail/tip-detail.page').then(m => m.TipDetailPage),

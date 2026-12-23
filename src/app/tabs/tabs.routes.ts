@@ -18,8 +18,7 @@ export const routes: Routes = [
       },
       {
         path: 'tab3',
-        loadComponent: () =>
-          import('../tab3/tab3.page').then((m) => m.Tab3Page),
+        redirectTo: '/user-profile',
       },
       {
         path: 'library',
@@ -34,6 +33,11 @@ export const routes: Routes = [
         path: 'tips',
         loadComponent: () =>
           import('../pages/tips/tips.page').then((m) => m.TipsPage),
+      },
+      {
+        path: 'coaches',
+        loadComponent: () =>
+          import('../pages/coach-directory/coach-directory.page').then((m) => m.CoachDirectoryPage),
       },
  
       {
