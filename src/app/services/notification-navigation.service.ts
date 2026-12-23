@@ -9,6 +9,7 @@ export type NotificationNavigationData = {
   scheduled_for?: string | null;
   assignment_id?: unknown;
   training_session_id?: unknown;
+  tip_id?: unknown;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -30,6 +31,12 @@ export class NotificationNavigationService {
 
     if (payload.action === 'open_membership') {
       await this.router.navigateByUrl('/subscription-history');
+      return;
+    }
+
+    if (payload.action === 'open_tip') {
+      const tipId = this.numericValue(payload.tip_id);
+      await this.router.navigate(tipId ? ['/tips', tipId] : ['/tabs/tips']);
       return;
     }
 
