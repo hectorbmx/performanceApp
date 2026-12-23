@@ -1,4 +1,4 @@
-package io.ionic.starter;
+package com.app33performance;
 
 import com.getcapacitor.BridgeActivity;
 
